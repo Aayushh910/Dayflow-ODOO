@@ -1,0 +1,163 @@
+{% extends "base.html" %}
+
+{% block title %}Attendance Management - Dayflow{% endblock %}
+
+{% block content %}
+<div class="dashboard">
+    <div class="dashboard-header">
+        <h1>Attendance Management</h1>
+    </div>
+
+    <div class="dashboard-section">
+        <div class="filter-section">
+            <label for="dateFilter">Select Date:</label>
+            <input type="date" id="dateFilter" class="form-control">
+            <button id="loadAttendanceBtn" class="btn btn-primary">Load Attendance</button>
+        </div>
+
+        <div class="table-container">
+            <table class="data-table" id="attendanceTable">
+                <thead>
+                    <tr>
+                        <th>Employee ID</th>
+                        <th>Employee Name</th>
+                        <th>Check-in</th>
+                        <th>Check-out</th>
+                        <th>Hours</th>
+                        <th>Status</th>
+                        <th>Notes</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="attendanceTableBody">
+                    <tr>
+                        <td colspan="8" class="text-center">Select a date and click Load Attendance</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Edit Attendance Modal -->
+    <div id="editAttendanceModal" class="modal">
+        <div class="modal-content">
+            <span class="close">&times;</span>
+            <h2>Edit Attendance</h2>
+            <form id="editAttendanceForm" class="form">
+                <input type="hidden" id="edit_attendance_id" name="attendance_id">
+                
+                <div class="form-group">
+                    <label for="edit_status">Status</label>
+                    <select id="edit_status" name="status">
+                        <option value="present">Present</option>
+                        <option value="absent">Absent</option>
+                        <option value="half-day">Half-Day</option>
+                        <option value="leave">Leave</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="edit_notes">Notes</label>
+                    <textarea id="edit_notes" name="notes" rows="3"></textarea>
+                </div>
+
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-primary">Update Attendance</button>
+                    <button type="button" class="btn btn-secondary" onclick="closeAttendanceModal()">Cancel</button>
+                </div>
+            </form>
+            <div id="editAttendanceMessage" class="message"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+// Load Attendance
+async function loadAttendance() {
+    const date = document.getElementById('dateFilter').value;
+    try {
+        const response = await fetch(`/admin/attendance/all?date=${date}`);
+        const data = await response.json();
+
+        if (data.success) {
+            const tbody = document.getElementById('attendanceTableBody');
+            if (data.data.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="8" class="text-center">No attendance records for this date</td></tr>';
+            } else {
+                tbody.innerHTML = data.data.map(att => `
+                    <tr>
+                        <td>${att.employee_id}</td>
+                        <td>${att.employee_name}</td>
+                        <td>${att.check_in_time || '-'}</td>
+                        <td>${att.check_out_time || '-'}</td>
+                        <td>${att.hours_worked}h</td>
+                        <td><span class="status-badge status-${att.status}">${att.status.charAt(0).toUpperCase() + att.status.slice(1)}</span></td>
+                        <td>${att.notes || '-'}</td>
+                        <td>
+                            <button class="btn btn-sm btn-primary" onclick="editAttendance(${att.id}, '${att.status}', '${att.notes || ''}')">Edit</button>
+                        </td>
+                    </tr>
+                `).join('');
+            }
+        }
+    } catch (error) {
+        document.getElementById('attendanceTableBody').innerHTML = 
+            '<tr><td colspan="8" class="text-center">Error loading data</td></tr>';
+    }
+}
+
+// Edit Attendance
+function editAttendance(attendanceId, status, notes) {
+    document.getElementById('edit_attendance_id').value = attendanceId;
+    document.getElementById('edit_status').value = status;
+    document.getElementById('edit_notes').value = notes;
+    document.getElementById('editAttendanceModal').style.display = 'block';
+}
+
+// Update Attendance
+document.getElementById('editAttendanceForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const attendanceId = document.getElementById('edit_attendance_id').value;
+    const status = document.getElementById('edit_status').value;
+    const notes = document.getElementById('edit_notes').value;
+
+    try {
+        const response = await fetch('/admin/attendance/update', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ attendance_id: attendanceId, status, notes })
+        });
+        const data = await response.json();
+
+        if (data.success) {
+            document.getElementById('editAttendanceMessage').innerHTML = 
+                '<div class="alert alert-success">Attendance updated successfully!</div>';
+            setTimeout(() => {
+                closeAttendanceModal();
+                loadAttendance();
+            }, 1500);
+        } else {
+            document.getElementById('editAttendanceMessage').innerHTML = 
+                `<div class="alert alert-error">${data.message}</div>`;
+        }
+    } catch (error) {
+        document.getElementById('editAttendanceMessage').innerHTML = 
+            '<div class="alert alert-error">An error occurred</div>';
+    }
+});
+
+// Modal functions
+function closeAttendanceModal() {
+    document.getElementById('editAttendanceModal').style.display = 'none';
+    document.getElementById('editAttendanceMessage').innerHTML = '';
+}
+
+document.querySelectorAll('.close')[1].addEventListener('click', closeAttendanceModal);
+document.getElementById('loadAttendanceBtn').addEventListener('click', loadAttendance);
+
+// Set today's date as default and load attendance on page load
+document.getElementById('dateFilter').valueAsDate = new Date();
+loadAttendance();
+</script>
+{% endblock %}
+

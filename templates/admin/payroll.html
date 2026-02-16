@@ -1,0 +1,301 @@
+{% extends "base.html" %}
+
+{% block title %}Payroll Management - Dayflow{% endblock %}
+
+{% block content %}
+<div class="dashboard">
+    <div class="dashboard-header">
+        <h1>Payroll Management</h1>
+    </div>
+
+    <div class="dashboard-section">
+        <h2>Create/Update Payroll</h2>
+        <form id="payrollForm" class="form">
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="payroll_user_id">Employee</label>
+                    <select id="payroll_user_id" name="user_id" required>
+                        <option value="">Select Employee</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="payroll_month">Month</label>
+                    <input type="number" id="payroll_month" name="month" min="1" max="12" required>
+                </div>
+                <div class="form-group">
+                    <label for="payroll_year">Year</label>
+                    <input type="number" id="payroll_year" name="year" min="2020" max="2100" required>
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="base_salary">Base Salary</label>
+                    <input type="number" id="base_salary" name="base_salary" step="0.01" required>
+                </div>
+                <div class="form-group">
+                    <label for="allowances">Allowances</label>
+                    <input type="number" id="allowances" name="allowances" step="0.01" value="0">
+                </div>
+                <div class="form-group">
+                    <label for="deductions">Deductions</label>
+                    <input type="number" id="deductions" name="deductions" step="0.01" value="0">
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="bonus">Bonus</label>
+                    <input type="number" id="bonus" name="bonus" step="0.01" value="0">
+                </div>
+                <div class="form-group">
+                    <label for="tax">Tax</label>
+                    <input type="number" id="tax" name="tax" step="0.01" value="0">
+                </div>
+                <div class="form-group">
+                    <label for="payroll_notes">Notes</label>
+                    <input type="text" id="payroll_notes" name="notes">
+                </div>
+            </div>
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary">Save Payroll</button>
+            </div>
+        </form>
+        <div id="payrollMessage" class="message"></div>
+    </div>
+
+    <div class="dashboard-section">
+        <h2>Payroll Records</h2>
+        <div class="filter-section">
+            <input type="number" id="filter_month" placeholder="Month (1-12)" class="form-control">
+            <input type="number" id="filter_year" placeholder="Year" class="form-control">
+            <button id="loadPayrollsBtn" class="btn btn-primary">Load Payrolls</button>
+        </div>
+
+        <div class="table-container">
+            <table class="data-table" id="payrollTable">
+                <thead>
+                    <tr>
+                        <th>Employee</th>
+                        <th>Month</th>
+                        <th>Year</th>
+                        <th>Base Salary</th>
+                        <th>Allowances</th>
+                        <th>Deductions</th>
+                        <th>Bonus</th>
+                        <th>Tax</th>
+                        <th>Net Salary</th>
+                        <th>Status</th>
+                        <th>Payment Date</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="payrollTableBody">
+                    <tr>
+                        <td colspan="12" class="text-center">Loading...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Status Update Modal -->
+    <div id="statusModal" class="modal">
+        <div class="modal-content">
+            <span class="close">&times;</span>
+            <h2>Update Payment Status</h2>
+            <form id="statusForm" class="form">
+                <input type="hidden" id="status_payroll_id" name="payroll_id">
+                
+                <div class="form-group">
+                    <label for="status_status">Status</label>
+                    <select id="status_status" name="status">
+                        <option value="pending">Pending</option>
+                        <option value="paid">Paid</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="status_payment_date">Payment Date</label>
+                    <input type="date" id="status_payment_date" name="payment_date">
+                </div>
+
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-primary">Update Status</button>
+                    <button type="button" class="btn btn-secondary" onclick="closeStatusModal()">Cancel</button>
+                </div>
+            </form>
+            <div id="statusMessage" class="message"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+// Load Employees for dropdown
+async function loadEmployeesForPayroll() {
+    try {
+        const response = await fetch('/admin/employees/all');
+        const data = await response.json();
+
+        if (data.success) {
+            const select = document.getElementById('payroll_user_id');
+            select.innerHTML = '<option value="">Select Employee</option>' + 
+                data.data.map(emp => 
+                    `<option value="${emp.id}">${emp.full_name} (${emp.employee_id})</option>`
+                ).join('');
+        }
+    } catch (error) {
+        console.error('Error loading employees:', error);
+    }
+}
+
+// Calculate Net Salary
+function calculateNetSalary() {
+    const base = parseFloat(document.getElementById('base_salary').value) || 0;
+    const allowances = parseFloat(document.getElementById('allowances').value) || 0;
+    const deductions = parseFloat(document.getElementById('deductions').value) || 0;
+    const bonus = parseFloat(document.getElementById('bonus').value) || 0;
+    const tax = parseFloat(document.getElementById('tax').value) || 0;
+    return base + allowances + bonus - deductions - tax;
+}
+
+// Create/Update Payroll
+document.getElementById('payrollForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const formData = {
+        user_id: document.getElementById('payroll_user_id').value,
+        month: document.getElementById('payroll_month').value,
+        year: document.getElementById('payroll_year').value,
+        base_salary: document.getElementById('base_salary').value,
+        allowances: document.getElementById('allowances').value,
+        deductions: document.getElementById('deductions').value,
+        bonus: document.getElementById('bonus').value,
+        tax: document.getElementById('tax').value,
+        notes: document.getElementById('payroll_notes').value
+    };
+
+    try {
+        const response = await fetch('/admin/payroll/create', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(formData)
+        });
+        const data = await response.json();
+
+        if (data.success) {
+            document.getElementById('payrollMessage').innerHTML = 
+                `<div class="alert alert-success">${data.message}<br>Net Salary: $${data.net_salary.toFixed(2)}</div>`;
+            document.getElementById('payrollForm').reset();
+            loadPayrolls();
+        } else {
+            document.getElementById('payrollMessage').innerHTML = 
+                `<div class="alert alert-error">${data.message}</div>`;
+        }
+    } catch (error) {
+        document.getElementById('payrollMessage').innerHTML = 
+            '<div class="alert alert-error">An error occurred</div>';
+    }
+});
+
+// Load Payrolls
+async function loadPayrolls() {
+    const month = document.getElementById('filter_month').value;
+    const year = document.getElementById('filter_year').value;
+    
+    let url = '/admin/payroll/all';
+    const params = [];
+    if (month) params.push(`month=${month}`);
+    if (year) params.push(`year=${year}`);
+    if (params.length > 0) url += '?' + params.join('&');
+
+    try {
+        const response = await fetch(url);
+        const data = await response.json();
+
+        if (data.success) {
+            const tbody = document.getElementById('payrollTableBody');
+            if (data.data.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="12" class="text-center">No payroll records found</td></tr>';
+            } else {
+                const monthNames = ["", "January", "February", "March", "April", "May", "June",
+                    "July", "August", "September", "October", "November", "December"];
+                tbody.innerHTML = data.data.map(p => `
+                    <tr>
+                        <td>${p.employee_name}</td>
+                        <td>${monthNames[p.month]}</td>
+                        <td>${p.year}</td>
+                        <td>$${p.base_salary.toFixed(2)}</td>
+                        <td>$${p.allowances.toFixed(2)}</td>
+                        <td>$${p.deductions.toFixed(2)}</td>
+                        <td>$${p.bonus.toFixed(2)}</td>
+                        <td>$${p.tax.toFixed(2)}</td>
+                        <td><strong>$${p.net_salary.toFixed(2)}</strong></td>
+                        <td><span class="status-badge status-${p.status}">${p.status.charAt(0).toUpperCase() + p.status.slice(1)}</span></td>
+                        <td>${p.payment_date || '-'}</td>
+                        <td>
+                            <button class="btn btn-sm btn-primary" onclick="updateStatus(${p.id}, '${p.status}', '${p.payment_date || ''}')">Update Status</button>
+                        </td>
+                    </tr>
+                `).join('');
+            }
+        }
+    } catch (error) {
+        document.getElementById('payrollTableBody').innerHTML = 
+            '<tr><td colspan="12" class="text-center">Error loading data</td></tr>';
+    }
+}
+
+// Update Status
+function updateStatus(payrollId, status, paymentDate) {
+    document.getElementById('status_payroll_id').value = payrollId;
+    document.getElementById('status_status').value = status;
+    document.getElementById('status_payment_date').value = paymentDate || '';
+    document.getElementById('statusModal').style.display = 'block';
+}
+
+// Submit Status Update
+document.getElementById('statusForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const payrollId = document.getElementById('status_payroll_id').value;
+    const status = document.getElementById('status_status').value;
+    const paymentDate = document.getElementById('status_payment_date').value;
+
+    try {
+        const response = await fetch('/admin/payroll/update-status', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ payroll_id: payrollId, status, payment_date: paymentDate })
+        });
+        const data = await response.json();
+
+        if (data.success) {
+            document.getElementById('statusMessage').innerHTML = 
+                '<div class="alert alert-success">Status updated successfully!</div>';
+            setTimeout(() => {
+                closeStatusModal();
+                loadPayrolls();
+            }, 1500);
+        } else {
+            document.getElementById('statusMessage').innerHTML = 
+                `<div class="alert alert-error">${data.message}</div>`;
+        }
+    } catch (error) {
+        document.getElementById('statusMessage').innerHTML = 
+            '<div class="alert alert-error">An error occurred</div>';
+    }
+});
+
+// Modal functions
+function closeStatusModal() {
+    document.getElementById('statusModal').style.display = 'none';
+    document.getElementById('statusMessage').innerHTML = '';
+}
+
+// Set current month and year as default
+document.getElementById('payroll_month').value = new Date().getMonth() + 1;
+document.getElementById('payroll_year').value = new Date().getFullYear();
+
+document.getElementById('loadPayrollsBtn').addEventListener('click', loadPayrolls);
+loadEmployeesForPayroll();
+loadPayrolls(); // Load on page load
+</script>
+{% endblock %}
+

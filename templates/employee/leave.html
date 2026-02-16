@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+
+{% block title %}Leave Management - Dayflow{% endblock %}
+
+{% block content %}
+<div class="dashboard">
+    <div class="dashboard-header">
+        <h1>Leave Management</h1>
+    </div>
+
+    <div class="dashboard-section">
+        <h2>Apply for Leave</h2>
+        <form id="leaveForm" class="form">
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="leave_type">Leave Type <span class="required">*</span></label>
+                    <select id="leave_type" name="leave_type" required>
+                        <option value="">Select Leave Type</option>
+                        <option value="Paid">Paid Leave</option>
+                        <option value="Sick">Sick Leave</option>
+                        <option value="Unpaid">Unpaid Leave</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="start_date">Start Date <span class="required">*</span></label>
+                    <input type="date" id="start_date" name="start_date" required>
+                </div>
+                <div class="form-group">
+                    <label for="end_date">End Date <span class="required">*</span></label>
+                    <input type="date" id="end_date" name="end_date" required>
+                </div>
+            </div>
+            <div class="form-group">
+                <label for="reason">Reason / Remarks</label>
+                <textarea id="reason" name="reason" rows="3"></textarea>
+            </div>
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary">Submit Leave Request</button>
+            </div>
+        </form>
+        <div id="leaveMessage" class="message"></div>
+    </div>
+
+    <div class="dashboard-section">
+        <h2>Leave History</h2>
+        <div class="table-container">
+            <table class="data-table" id="leaveTable">
+                <thead>
+                    <tr>
+                        <th>Leave Type</th>
+                        <th>Start Date</th>
+                        <th>End Date</th>
+                        <th>Days</th>
+                        <th>Status</th>
+                        <th>Admin Comment</th>
+                        <th>Applied On</th>
+                    </tr>
+                </thead>
+                <tbody id="leaveTableBody">
+                    <tr>
+                        <td colspan="7" class="text-center">Loading...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+// Submit Leave
+document.getElementById('leaveForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const leaveType = document.getElementById('leave_type').value;
+    const startDate = document.getElementById('start_date').value;
+    const endDate = document.getElementById('end_date').value;
+    const reason = document.getElementById('reason').value;
+
+    try {
+        const response = await fetch('/employee/leave/apply', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ leave_type: leaveType, start_date: startDate, end_date: endDate, reason })
+        });
+        const data = await response.json();
+
+        if (data.success) {
+            document.getElementById('leaveMessage').innerHTML = 
+                `<div class="alert alert-success">${data.message}</div>`;
+            document.getElementById('leaveForm').reset();
+            loadLeaveHistory();
+        } else {
+            document.getElementById('leaveMessage').innerHTML = 
+                `<div class="alert alert-error">${data.message}</div>`;
+        }
+    } catch (error) {
+        document.getElementById('leaveMessage').innerHTML = 
+            `<div class="alert alert-error">An error occurred</div>`;
+    }
+});
+
+// Load Leave History
+async function loadLeaveHistory() {
+    try {
+        const response = await fetch('/employee/leave/history');
+        const data = await response.json();
+
+        if (data.success) {
+            const tbody = document.getElementById('leaveTableBody');
+            if (data.data.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="7" class="text-center">No leave requests</td></tr>';
+            } else {
+                tbody.innerHTML = data.data.map(leave => `
+                    <tr>
+                        <td>${leave.leave_type}</td>
+                        <td>${leave.start_date}</td>
+                        <td>${leave.end_date}</td>
+                        <td>${leave.days_requested}</td>
+                        <td><span class="status-badge status-${leave.status}">${leave.status.charAt(0).toUpperCase() + leave.status.slice(1)}</span></td>
+                        <td>${leave.admin_comment || '-'}</td>
+                        <td>${leave.created_at}</td>
+                    </tr>
+                `).join('');
+            }
+        }
+    } catch (error) {
+        document.getElementById('leaveTableBody').innerHTML = 
+            '<tr><td colspan="7" class="text-center">Error loading data</td></tr>';
+    }
+}
+
+loadLeaveHistory(); // Load on page load
+</script>
+{% endblock %}
+

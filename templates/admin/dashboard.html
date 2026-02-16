@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+
+{% block title %}Admin Dashboard - Dayflow{% endblock %}
+
+{% block content %}
+<div class="dashboard">
+    <div class="dashboard-header">
+        <h1>Admin Dashboard</h1>
+        <p>Welcome, {{ current_user.get_full_name() }}</p>
+    </div>
+
+    <div class="stats-grid">
+        <div class="stat-card">
+            <h3>Total Employees</h3>
+            <div class="stat-value">{{ total_employees }}</div>
+            <p>Active</p>
+        </div>
+
+        <div class="stat-card">
+            <h3>Today's Attendance</h3>
+            <div class="stat-value">{{ today_present }}</div>
+            <p>Present</p>
+        </div>
+
+        <div class="stat-card">
+            <h3>Today's Absences</h3>
+            <div class="stat-value">{{ today_absent }}</div>
+            <p>Absent</p>
+        </div>
+
+        <div class="stat-card">
+            <h3>Pending Leaves</h3>
+            <div class="stat-value">{{ pending_leaves }}</div>
+            <p>Awaiting Review</p>
+        </div>
+
+        <div class="stat-card">
+            <h3>Payroll Pending</h3>
+            <div class="stat-value">{{ payroll_pending }}</div>
+            <p>This Month</p>
+        </div>
+    </div>
+
+    <div class="dashboard-section">
+        <h2>Quick Actions</h2>
+        <div class="action-buttons">
+            <a href="{{ url_for('admin.employees') }}" class="btn btn-primary">Manage Employees</a>
+            <a href="{{ url_for('attendance.admin_attendance') }}" class="btn btn-secondary">View Attendance</a>
+            <a href="{{ url_for('leave.admin_leave') }}" class="btn btn-secondary">Review Leaves</a>
+            <a href="{{ url_for('payroll.admin_payroll') }}" class="btn btn-secondary">Manage Payroll</a>
+        </div>
+    </div>
+
+    <div class="dashboard-section">
+        <h2>Recent Leave Requests</h2>
+        <div class="table-container">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Employee</th>
+                        <th>Leave Type</th>
+                        <th>Start Date</th>
+                        <th>End Date</th>
+                        <th>Days</th>
+                        <th>Status</th>
+                        <th>Applied On</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for leave in recent_leaves %}
+                    <tr>
+                        <td>{{ leave.user.get_full_name() }}</td>
+                        <td>{{ leave.leave_type }}</td>
+                        <td>{{ leave.start_date.strftime('%Y-%m-%d') }}</td>
+                        <td>{{ leave.end_date.strftime('%Y-%m-%d') }}</td>
+                        <td>{{ leave.days_requested }}</td>
+                        <td><span class="status-badge status-{{ leave.status }}">{{ leave.status.title() }}</span></td>
+                        <td>{{ leave.created_at.strftime('%Y-%m-%d') }}</td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="7" class="text-center">No leave requests</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+

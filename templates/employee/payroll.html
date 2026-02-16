@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+
+{% block title %}Payroll - Dayflow{% endblock %}
+
+{% block content %}
+<div class="dashboard">
+    <div class="dashboard-header">
+        <h1>My Payroll</h1>
+        <p>View your salary history</p>
+    </div>
+
+    <div class="dashboard-section">
+        <div class="table-container">
+            <table class="data-table" id="payrollTable">
+                <thead>
+                    <tr>
+                        <th>Month</th>
+                        <th>Year</th>
+                        <th>Base Salary</th>
+                        <th>Allowances</th>
+                        <th>Deductions</th>
+                        <th>Bonus</th>
+                        <th>Tax</th>
+                        <th>Net Salary</th>
+                        <th>Status</th>
+                        <th>Payment Date</th>
+                    </tr>
+                </thead>
+                <tbody id="payrollTableBody">
+                    <tr>
+                        <td colspan="10" class="text-center">Loading...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+async function loadPayroll() {
+    try {
+        const response = await fetch('/employee/payroll/history');
+        const data = await response.json();
+
+        if (data.success) {
+            const tbody = document.getElementById('payrollTableBody');
+            if (data.data.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="10" class="text-center">No payroll records</td></tr>';
+            } else {
+                const monthNames = ["", "January", "February", "March", "April", "May", "June",
+                    "July", "August", "September", "October", "November", "December"];
+                tbody.innerHTML = data.data.map(p => `
+                    <tr>
+                        <td>${monthNames[p.month]}</td>
+                        <td>${p.year}</td>
+                        <td>$${p.base_salary.toFixed(2)}</td>
+                        <td>$${p.allowances.toFixed(2)}</td>
+                        <td>$${p.deductions.toFixed(2)}</td>
+                        <td>$${p.bonus.toFixed(2)}</td>
+                        <td>$${p.tax.toFixed(2)}</td>
+                        <td><strong>$${p.net_salary.toFixed(2)}</strong></td>
+                        <td><span class="status-badge status-${p.status}">${p.status.charAt(0).toUpperCase() + p.status.slice(1)}</span></td>
+                        <td>${p.payment_date || '-'}</td>
+                    </tr>
+                `).join('');
+            }
+        }
+    } catch (error) {
+        document.getElementById('payrollTableBody').innerHTML = 
+            '<tr><td colspan="10" class="text-center">Error loading data</td></tr>';
+    }
+}
+
+loadPayroll(); // Load on page load
+</script>
+{% endblock %}
+

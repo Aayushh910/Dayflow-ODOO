@@ -1,0 +1,171 @@
+{% extends "base.html" %}
+
+{% block title %}Leave Approvals - Dayflow{% endblock %}
+
+{% block content %}
+<div class="dashboard">
+    <div class="dashboard-header">
+        <h1>Leave Approvals</h1>
+    </div>
+
+    <div class="dashboard-section">
+        <div class="filter-section">
+            <label for="statusFilter">Filter by Status:</label>
+            <select id="statusFilter" class="form-control">
+                <option value="all">All</option>
+                <option value="pending">Pending</option>
+                <option value="approved">Approved</option>
+                <option value="rejected">Rejected</option>
+            </select>
+            <button id="loadLeavesBtn" class="btn btn-primary">Load Leaves</button>
+        </div>
+
+        <div class="table-container">
+            <table class="data-table" id="leavesTable">
+                <thead>
+                    <tr>
+                        <th>Employee</th>
+                        <th>Leave Type</th>
+                        <th>Start Date</th>
+                        <th>End Date</th>
+                        <th>Days</th>
+                        <th>Reason</th>
+                        <th>Status</th>
+                        <th>Applied On</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="leavesTableBody">
+                    <tr>
+                        <td colspan="9" class="text-center">Loading...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Approval Modal -->
+    <div id="approvalModal" class="modal">
+        <div class="modal-content">
+            <span class="close">&times;</span>
+            <h2>Review Leave Request</h2>
+            <form id="approvalForm" class="form">
+                <input type="hidden" id="approval_leave_id" name="leave_id">
+                
+                <div class="form-group">
+                    <label>Action</label>
+                    <select id="approval_action" name="action">
+                        <option value="approve">Approve</option>
+                        <option value="reject">Reject</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="approval_comment">Comment</label>
+                    <textarea id="approval_comment" name="comment" rows="3"></textarea>
+                </div>
+
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-primary">Submit</button>
+                    <button type="button" class="btn btn-secondary" onclick="closeApprovalModal()">Cancel</button>
+                </div>
+            </form>
+            <div id="approvalMessage" class="message"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+// Load Leaves
+async function loadLeaves() {
+    const status = document.getElementById('statusFilter').value;
+    try {
+        const response = await fetch(`/admin/leave/all?status=${status}`);
+        const data = await response.json();
+
+        if (data.success) {
+            const tbody = document.getElementById('leavesTableBody');
+            if (data.data.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="9" class="text-center">No leave requests found</td></tr>';
+            } else {
+                tbody.innerHTML = data.data.map(leave => `
+                    <tr>
+                        <td>${leave.employee_name}</td>
+                        <td>${leave.leave_type}</td>
+                        <td>${leave.start_date}</td>
+                        <td>${leave.end_date}</td>
+                        <td>${leave.days_requested}</td>
+                        <td>${leave.reason || '-'}</td>
+                        <td><span class="status-badge status-${leave.status}">${leave.status.charAt(0).toUpperCase() + leave.status.slice(1)}</span></td>
+                        <td>${leave.created_at}</td>
+                        <td>
+                            ${leave.status === 'pending' ? 
+                                `<button class="btn btn-sm btn-success" onclick="openApprovalModal(${leave.id}, 'approve')">Approve</button>
+                                 <button class="btn btn-sm btn-danger" onclick="openApprovalModal(${leave.id}, 'reject')">Reject</button>` :
+                                `<span>${leave.admin_comment || '-'}</span>`
+                            }
+                        </td>
+                    </tr>
+                `).join('');
+            }
+        }
+    } catch (error) {
+        document.getElementById('leavesTableBody').innerHTML = 
+            '<tr><td colspan="9" class="text-center">Error loading data</td></tr>';
+    }
+}
+
+// Open Approval Modal
+function openApprovalModal(leaveId, action) {
+    document.getElementById('approval_leave_id').value = leaveId;
+    document.getElementById('approval_action').value = action;
+    document.getElementById('approval_comment').value = '';
+    document.getElementById('approvalModal').style.display = 'block';
+}
+
+// Submit Approval
+document.getElementById('approvalForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const leaveId = document.getElementById('approval_leave_id').value;
+    const action = document.getElementById('approval_action').value;
+    const comment = document.getElementById('approval_comment').value;
+
+    try {
+        const response = await fetch('/admin/leave/approve', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ leave_id: leaveId, action, comment })
+        });
+        const data = await response.json();
+
+        if (data.success) {
+            document.getElementById('approvalMessage').innerHTML = 
+                `<div class="alert alert-success">${data.message}</div>`;
+            setTimeout(() => {
+                closeApprovalModal();
+                loadLeaves();
+            }, 1500);
+        } else {
+            document.getElementById('approvalMessage').innerHTML = 
+                `<div class="alert alert-error">${data.message}</div>`;
+        }
+    } catch (error) {
+        document.getElementById('approvalMessage').innerHTML = 
+            '<div class="alert alert-error">An error occurred</div>';
+    }
+});
+
+// Modal functions
+function closeApprovalModal() {
+    document.getElementById('approvalModal').style.display = 'none';
+    document.getElementById('approvalMessage').innerHTML = '';
+}
+
+document.querySelectorAll('.close')[0].addEventListener('click', closeApprovalModal);
+document.getElementById('loadLeavesBtn').addEventListener('click', loadLeaves);
+
+// Load leaves on page load
+loadLeaves();
+</script>
+{% endblock %}
+

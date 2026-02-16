@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+
+{% block title %}Attendance - Dayflow{% endblock %}
+
+{% block content %}
+<div class="dashboard">
+    <div class="dashboard-header">
+        <h1>Attendance Management</h1>
+    </div>
+
+    <div class="attendance-section">
+        <div class="attendance-actions">
+            <button id="checkInBtn" class="btn btn-success btn-large">Check In</button>
+            <button id="checkOutBtn" class="btn btn-danger btn-large">Check Out</button>
+        </div>
+
+        <div id="attendanceStatus" class="status-display"></div>
+    </div>
+
+    <div class="dashboard-section">
+        <h2>Attendance History</h2>
+        <div class="filter-section">
+            <select id="periodFilter" class="form-control">
+                <option value="week">Last 7 Days</option>
+                <option value="month">This Month</option>
+                <option value="all">All Time</option>
+            </select>
+            <button id="loadHistoryBtn" class="btn btn-secondary">Load History</button>
+        </div>
+
+        <div class="table-container">
+            <table class="data-table" id="attendanceTable">
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Check-in</th>
+                        <th>Check-out</th>
+                        <th>Hours Worked</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody id="attendanceTableBody">
+                    <tr>
+                        <td colspan="5" class="text-center">Loading...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+// Check In
+document.getElementById('checkInBtn').addEventListener('click', async () => {
+    try {
+        const response = await fetch('/employee/attendance/check-in', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' }
+        });
+        const data = await response.json();
+        
+        if (data.success) {
+            document.getElementById('attendanceStatus').innerHTML = 
+                `<div class="alert alert-success">${data.message}<br>Check-in Time: ${data.check_in_time}</div>`;
+            loadHistory();
+        } else {
+            document.getElementById('attendanceStatus').innerHTML = 
+                `<div class="alert alert-error">${data.message}</div>`;
+        }
+    } catch (error) {
+        document.getElementById('attendanceStatus').innerHTML = 
+            `<div class="alert alert-error">An error occurred</div>`;
+    }
+});
+
+// Check Out
+document.getElementById('checkOutBtn').addEventListener('click', async () => {
+    try {
+        const response = await fetch('/employee/attendance/check-out', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' }
+        });
+        const data = await response.json();
+        
+        if (data.success) {
+            document.getElementById('attendanceStatus').innerHTML = 
+                `<div class="alert alert-success">${data.message}<br>Check-out Time: ${data.check_out_time}<br>Hours Worked: ${data.hours_worked}h</div>`;
+            loadHistory();
+        } else {
+            document.getElementById('attendanceStatus').innerHTML = 
+                `<div class="alert alert-error">${data.message}</div>`;
+        }
+    } catch (error) {
+        document.getElementById('attendanceStatus').innerHTML = 
+            `<div class="alert alert-error">An error occurred</div>`;
+    }
+});
+
+// Load History
+async function loadHistory() {
+    const period = document.getElementById('periodFilter').value;
+    try {
+        const response = await fetch(`/employee/attendance/history?period=${period}`);
+        const data = await response.json();
+        
+        if (data.success) {
+            const tbody = document.getElementById('attendanceTableBody');
+            if (data.data.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" class="text-center">No records found</td></tr>';
+            } else {
+                tbody.innerHTML = data.data.map(att => `
+                    <tr>
+                        <td>${att.date}</td>
+                        <td>${att.check_in_time || '-'}</td>
+                        <td>${att.check_out_time || '-'}</td>
+                        <td>${att.hours_worked}h</td>
+                        <td><span class="status-badge status-${att.status}">${att.status.charAt(0).toUpperCase() + att.status.slice(1)}</span></td>
+                    </tr>
+                `).join('');
+            }
+        }
+    } catch (error) {
+        document.getElementById('attendanceTableBody').innerHTML = 
+            '<tr><td colspan="5" class="text-center">Error loading data</td></tr>';
+    }
+}
+
+document.getElementById('loadHistoryBtn').addEventListener('click', loadHistory);
+loadHistory(); // Load on page load
+</script>
+{% endblock %}
+

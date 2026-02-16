@@ -1,0 +1,218 @@
+{% extends "base.html" %}
+
+{% block title %}Employee Management - Dayflow{% endblock %}
+
+{% block content %}
+<div class="dashboard">
+    <div class="dashboard-header">
+        <h1>Employee Management</h1>
+    </div>
+
+    <div class="dashboard-section">
+        <div class="table-container">
+            <table class="data-table" id="employeesTable">
+                <thead>
+                    <tr>
+                        <th>Employee ID</th>
+                        <th>Name</th>
+                        <th>Email</th>
+                        <th>Department</th>
+                        <th>Position</th>
+                        <th>Phone</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="employeesTableBody">
+                    <tr>
+                        <td colspan="7" class="text-center">Loading...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Edit Employee Modal -->
+    <div id="editModal" class="modal">
+        <div class="modal-content">
+            <span class="close">&times;</span>
+            <h2>Edit Employee</h2>
+            <form id="editEmployeeForm" class="form">
+                <input type="hidden" id="edit_user_id" name="user_id">
+                
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="edit_first_name">First Name</label>
+                        <input type="text" id="edit_first_name" name="first_name">
+                    </div>
+                    <div class="form-group">
+                        <label for="edit_last_name">Last Name</label>
+                        <input type="text" id="edit_last_name" name="last_name">
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="edit_email">Email</label>
+                        <input type="email" id="edit_email" name="email">
+                    </div>
+                    <div class="form-group">
+                        <label for="edit_phone">Phone</label>
+                        <input type="text" id="edit_phone" name="phone">
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="edit_address">Address</label>
+                    <textarea id="edit_address" name="address" rows="2"></textarea>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="edit_department">Department</label>
+                        <input type="text" id="edit_department" name="department">
+                    </div>
+                    <div class="form-group">
+                        <label for="edit_position">Position</label>
+                        <input type="text" id="edit_position" name="position">
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="edit_employment_type">Employment Type</label>
+                        <input type="text" id="edit_employment_type" name="employment_type">
+                    </div>
+                    <div class="form-group">
+                        <label for="edit_hire_date">Hire Date</label>
+                        <input type="date" id="edit_hire_date" name="hire_date">
+                    </div>
+                </div>
+
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-primary">Update Employee</button>
+                    <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+                </div>
+            </form>
+            <div id="editMessage" class="message"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+// Load Employees
+async function loadEmployees() {
+    try {
+        const response = await fetch('/admin/employees/all');
+        const data = await response.json();
+
+        if (data.success) {
+            const tbody = document.getElementById('employeesTableBody');
+            if (data.data.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="7" class="text-center">No employees found</td></tr>';
+            } else {
+                tbody.innerHTML = data.data.map(emp => `
+                    <tr>
+                        <td>${emp.employee_id}</td>
+                        <td>${emp.full_name}</td>
+                        <td>${emp.email}</td>
+                        <td>${emp.department || '-'}</td>
+                        <td>${emp.position || '-'}</td>
+                        <td>${emp.phone || '-'}</td>
+                        <td>
+                            <button class="btn btn-sm btn-primary" onclick="editEmployee(${emp.id})">Edit</button>
+                        </td>
+                    </tr>
+                `).join('');
+            }
+        }
+    } catch (error) {
+        document.getElementById('employeesTableBody').innerHTML = 
+            '<tr><td colspan="7" class="text-center">Error loading data</td></tr>';
+    }
+}
+
+// Edit Employee
+async function editEmployee(userId) {
+    try {
+        const response = await fetch(`/admin/employees/${userId}`);
+        const data = await response.json();
+
+        if (data.success) {
+            const emp = data.data;
+            document.getElementById('edit_user_id').value = emp.id;
+            document.getElementById('edit_first_name').value = emp.first_name || '';
+            document.getElementById('edit_last_name').value = emp.last_name || '';
+            document.getElementById('edit_email').value = emp.email || '';
+            document.getElementById('edit_phone').value = emp.phone || '';
+            document.getElementById('edit_address').value = emp.address || '';
+            document.getElementById('edit_department').value = emp.department || '';
+            document.getElementById('edit_position').value = emp.position || '';
+            document.getElementById('edit_employment_type').value = emp.employment_type || '';
+            document.getElementById('edit_hire_date').value = emp.hire_date || '';
+            
+            document.getElementById('editModal').style.display = 'block';
+        }
+    } catch (error) {
+        alert('Error loading employee data');
+    }
+}
+
+// Update Employee
+document.getElementById('editEmployeeForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const userId = document.getElementById('edit_user_id').value;
+    const formData = {
+        first_name: document.getElementById('edit_first_name').value,
+        last_name: document.getElementById('edit_last_name').value,
+        email: document.getElementById('edit_email').value,
+        phone: document.getElementById('edit_phone').value,
+        address: document.getElementById('edit_address').value,
+        department: document.getElementById('edit_department').value,
+        position: document.getElementById('edit_position').value,
+        employment_type: document.getElementById('edit_employment_type').value,
+        hire_date: document.getElementById('edit_hire_date').value
+    };
+
+    try {
+        const response = await fetch(`/admin/employees/${userId}/update`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(formData)
+        });
+        const data = await response.json();
+
+        if (data.success) {
+            document.getElementById('editMessage').innerHTML = 
+                '<div class="alert alert-success">Employee updated successfully!</div>';
+            setTimeout(() => {
+                closeModal();
+                loadEmployees();
+            }, 1500);
+        } else {
+            document.getElementById('editMessage').innerHTML = 
+                `<div class="alert alert-error">${data.message}</div>`;
+        }
+    } catch (error) {
+        document.getElementById('editMessage').innerHTML = 
+            '<div class="alert alert-error">An error occurred</div>';
+    }
+});
+
+// Modal functions
+function closeModal() {
+    document.getElementById('editModal').style.display = 'none';
+    document.getElementById('editMessage').innerHTML = '';
+}
+
+document.querySelector('.close').addEventListener('click', closeModal);
+window.onclick = function(event) {
+    const modal = document.getElementById('editModal');
+    if (event.target == modal) {
+        closeModal();
+    }
+}
+
+loadEmployees(); // Load on page load
+</script>
+{% endblock %}
+
